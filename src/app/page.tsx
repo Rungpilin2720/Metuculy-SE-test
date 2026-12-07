@@ -1,69 +1,164 @@
-import Image from "next/image";
+import Link from "next/link";
+import { getOverview } from "@/lib/domain/queries";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { PriorityBadge, StatusBadge } from "@/components/StatusBadge";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function OverviewPage() {
+  const data = await getOverview();
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="page">
+      <div className="page-header">
+        <div>
+          <h1>Operations overview</h1>
+          <p>
+            Live status of all manufacturing orders, step utilization, and material alerts across
+            the implant production sequence.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <Link href="/orders/new" className="btn btn-primary">
+          Create order
+        </Link>
+      </div>
+
+      <section className="grid-stats" aria-label="Order status counts">
+        <div className="stat">
+          <span className="stat-label">In progress</span>
+          <span className="stat-value">{data.byStatus.IN_PROGRESS}</span>
         </div>
-      </main>
+        <div className="stat">
+          <span className="stat-label">Completed</span>
+          <span className="stat-value">{data.byStatus.COMPLETED}</span>
+        </div>
+        <div className="stat">
+          <span className="stat-label">Cancelled</span>
+          <span className="stat-value">{data.byStatus.CANCELLED}</span>
+        </div>
+        <div className="stat">
+          <span className="stat-label">Total orders</span>
+          <span className="stat-value">{data.totalOrders}</span>
+        </div>
+      </section>
+
+      <div className="layout-split">
+        <section className="panel panel-pad">
+          <div className="page-header" style={{ marginBottom: "0.75rem" }}>
+            <h2 className="section-title" style={{ margin: 0 }}>
+              All orders
+            </h2>
+            <Link href="/board" className="linkish">
+              Open board →
+            </Link>
+          </div>
+          <div className="table-wrap">
+            <table className="data">
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Product</th>
+                  <th>Step</th>
+                  <th>Priority</th>
+                  <th>Due</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.orders.map((order) => (
+                  <tr key={order.id}>
+                    <td>
+                      <Link href={`/orders/${order.id}`} className="mono linkish">
+                        {order.code}
+                      </Link>
+                    </td>
+                    <td>{order.product}</td>
+                    <td>{order.currentStep?.name ?? "—"}</td>
+                    <td>
+                      <PriorityBadge priority={order.priority} />
+                    </td>
+                    <td className={order.dueDate && new Date(order.dueDate) < new Date() && order.status === "IN_PROGRESS" ? "inline-error" : ""}>
+                      {formatDate(order.dueDate)}
+                    </td>
+                    <td>
+                      <StatusBadge status={order.status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <div style={{ display: "grid", gap: "1rem" }}>
+          <section className="panel panel-pad">
+            <h2 className="section-title">Step load</h2>
+            <div className="table-wrap">
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th>Step</th>
+                    <th>WIP</th>
+                    <th>Capacity</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.steps.map((step) => (
+                    <tr key={step.id}>
+                      <td>
+                        {step.sequenceNo}. {step.name}
+                      </td>
+                      <td className="mono">{step.wip}</td>
+                      <td className="mono">{step.capacity}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section className="panel panel-pad">
+            <h2 className="section-title">Alerts</h2>
+            <div className="alert-list">
+              {data.bottlenecks.length === 0 && data.overdue.length === 0 && data.lowStock.length === 0 ? (
+                <p className="empty">No capacity, overdue, or stock alerts.</p>
+              ) : null}
+              {data.bottlenecks.map((b) => (
+                <div key={b.id} className="alert warn">
+                  <strong>{b.name}</strong> near capacity ({b.wip}/{b.capacity})
+                </div>
+              ))}
+              {data.overdue.map((o) => (
+                <div key={o.id} className="alert danger">
+                  <Link href={`/orders/${o.id}`} className="linkish">
+                    {o.code}
+                  </Link>{" "}
+                  overdue since {formatDate(o.dueDate)}
+                </div>
+              ))}
+              {data.lowStock.map((r) => (
+                <div key={r.id} className="alert warn">
+                  Low stock: {r.name} ({r.stock} {r.unit})
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="panel panel-pad">
+            <h2 className="section-title">Recent activity</h2>
+            <ul className="event-list">
+              {data.recentEvents.map((event) => (
+                <li key={event.id}>
+                  <span className="muted mono">{formatDateTime(event.createdAt)}</span>
+                  <span>
+                    <strong>{event.action}</strong> — {event.details}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }

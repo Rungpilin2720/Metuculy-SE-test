@@ -1,0 +1,130 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum ResourceCategory {
+  MATERIAL
+  MACHINE_TIME
+  LABOUR
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+model Step {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  sequenceNo  Int      @unique
+  capacity    Int
+  createdAt   DateTime @default(now())
+
+  requirements StepResourceRequirement[]
+  orders       Order[]
+  stepRecords  OrderStepRecord[]
+  usages       ResourceUsage[]
+}
+
+model Resource {
+  id        String           @id @default(cuid())
+  name      String
+  category  ResourceCategory
+  unit      String
+  stock     Float
+  createdAt DateTime         @default(now())
+
+  requirements StepResourceRequirement[]
+  usages       ResourceUsage[]
+}
+
+model StepResourceRequirement {
+  id         String @id @default(cuid())
+  stepId     String
+  resourceId String
+  quantity   Float
+
+  step     Step     @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@unique([stepId, resourceId])
+}
+
+model Order {
+  id          String      @id @default(cuid())
+  code        String      @unique
+  product     String
+  quantity    Int         @default(1)
+  priority    Priority    @default(NORMAL)
+  dueDate     DateTime?
+  status      OrderStatus @default(PENDING)
+  currentStepId String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  currentStep Step?             @relation(fields: [currentStepId], references: [id])
+  stepRecords OrderStepRecord[]
+  usages      ResourceUsage[]
+  auditEvents AuditEvent[]
+}
+
+model OrderStepRecord {
+  id          String    @id @default(cuid())
+  orderId     String
+  stepId      String
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+  notes       String?
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  step  Step  @relation(fields: [stepId], references: [id])
+
+  @@index([orderId])
+  @@index([stepId])
+}
+
+model ResourceUsage {
+  id          String   @id @default(cuid())
+  orderId     String
+  stepId      String
+  resourceId  String
+  plannedQty  Float
+  actualQty   Float
+  recordedAt  DateTime @default(now())
+
+  order    Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  step     Step     @relation(fields: [stepId], references: [id])
+  resource Resource @relation(fields: [resourceId], references: [id])
+
+  @@index([orderId])
+  @@index([resourceId])
+}
+
+model AuditEvent {
+  id        String   @id @default(cuid())
+  orderId   String?
+  entity    String
+  action    String
+  details   String
+  createdAt DateTime @default(now())
+
+  order Order? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([createdAt])
+}
